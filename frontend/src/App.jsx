@@ -9,6 +9,7 @@ import { ChecklistPlaceholderPage } from './pages/ChecklistPlaceholderPage';
 import { DelegationPlaceholderPage } from './pages/DelegationPlaceholderPage';
 import { DepartmentsPage } from './pages/DepartmentsPage';
 import { UsersPage } from './pages/UsersPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { ChecklistWorkspacePage } from './modules/checklist/pages/ChecklistWorkspacePage';
 import ChecklistDashboardPage from './modules/checklist/pages/ChecklistDashboardPage';
 import ChecklistWeeklyReportPage from './modules/checklist/pages/ChecklistWeeklyReportPage';
@@ -128,6 +129,9 @@ export default function App() {
               <Route path="pms/finance" element={<PmsFinanceListPage />} />
               <Route path="pms/handover" element={<PmsHandoverListPage />} />
               <Route path="pms/after-sales" element={<PmsAfterSalesListPage />} />
+
+              {/* Notifications route */}
+              <Route path="notifications" element={<NotificationsPage />} />
 
               {/* Master administration routes */}
               <Route path="master/departments" element={<DepartmentsPage />} />

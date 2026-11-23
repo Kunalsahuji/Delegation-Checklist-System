@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import {
   Search,
   Bell,
@@ -17,9 +17,12 @@ import {
   Users2,
   Check,
   Clock,
+  Loader2,
+  Database,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { axiosClient } from '../api/axiosClient';
 
 const SEARCHABLE_NAV = [
   // Dashboard
@@ -68,62 +71,12 @@ const CATEGORY_STYLES = {
   Checklist: 'bg-blue-50 text-blue-700',
   Delegation: 'bg-indigo-50 text-indigo-700',
   CRM: 'bg-violet-50 text-violet-700',
+  'CRM Lead': 'bg-violet-100 text-violet-800',
   PMS: 'bg-emerald-50 text-emerald-700',
+  'PMS Plot': 'bg-emerald-100 text-emerald-800',
+  'PMS Project': 'bg-teal-100 text-teal-800',
   Admin: 'bg-slate-100 text-slate-700',
 };
-
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 'notif-1',
-    title: 'Checklist Overdue Alert',
-    message: '232 operational checklist occurrences require completion today.',
-    category: 'Checklist',
-    time: '10m ago',
-    unread: true,
-    path: '/checklist/occurrences?status=pending',
-    tone: 'text-blue-600 bg-blue-50',
-  },
-  {
-    id: 'notif-2',
-    title: 'Delegation Follow-up Due',
-    message: 'One-off assigned tasks have pending date revisions requiring approval.',
-    category: 'Delegation',
-    time: '25m ago',
-    unread: true,
-    path: '/delegation/list?status=overdue',
-    tone: 'text-indigo-600 bg-indigo-50',
-  },
-  {
-    id: 'notif-3',
-    title: 'Fresh CRM Leads Received',
-    message: 'Inbound Meta Ad campaigns generated 4 fresh enquiries ready for routing.',
-    category: 'CRM',
-    time: '1h ago',
-    unread: true,
-    path: '/crm/leads',
-    tone: 'text-violet-600 bg-violet-50',
-  },
-  {
-    id: 'notif-4',
-    title: 'PMS Land Feasibility Submitted',
-    message: 'Delhi Highway Gated Pocket (PLT-004) completed pro-forma financial ROI review.',
-    category: 'PMS',
-    time: '2h ago',
-    unread: true,
-    path: '/pms/plots',
-    tone: 'text-emerald-600 bg-emerald-50',
-  },
-  {
-    id: 'notif-5',
-    title: 'Daily Progress DPR Reminder',
-    message: 'Stage 8 Construction Execution site log pending for active civil packages.',
-    category: 'PMS',
-    time: '4h ago',
-    unread: false,
-    path: '/pms/construction',
-    tone: 'text-amber-600 bg-amber-50',
-  },
-];
 
 export const TopBar = ({ onToggleSidebar }) => {
   const { user, logout } = useAuth();
@@ -132,21 +85,83 @@ export const TopBar = ({ onToggleSidebar }) => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [dbResults, setDbResults] = useState({
+    leads: [],
+    plots: [],
+    projects: [],
+    delegations: [],
+    checklists: [],
+  });
+
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState([]);
   const [notifFilter, setNotifFilter] = useState('all');
 
   const searchContainerRef = useRef(null);
   const menuRef = useRef(null);
   const notifRef = useRef(null);
+  const debounceTimerRef = useRef(null);
+
+  // Fetch real notifications from backend
+  const fetchLiveNotifications = useCallback(async () => {
+    try {
+      const res = await axiosClient.get('/notifications');
+      const items = res?.data?.data || [];
+      if (Array.isArray(items)) {
+        setNotifications(items);
+      }
+    } catch {
+      // silent fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLiveNotifications();
+    const interval = setInterval(fetchLiveNotifications, 45000); // 45s poll
+    return () => clearInterval(interval);
+  }, [fetchLiveNotifications]);
+
+  // Deep Universal Search API with 200ms debounce
+  const fetchDeepSearch = useCallback((q) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    if (!q || q.length < 2) {
+      setDbResults({ leads: [], plots: [], projects: [], delegations: [], checklists: [] });
+      setSearchLoading(false);
+      return;
+    }
+
+    setSearchLoading(true);
+    debounceTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await axiosClient.get('/search', {
+          params: { q, limit: 4 },
+        });
+        const data = res?.data?.data || {};
+        setDbResults({
+          leads: data.leads || [],
+          plots: data.plots || [],
+          projects: data.projects || [],
+          delegations: data.delegations || [],
+          checklists: data.checklists || [],
+        });
+      } catch {
+        setDbResults({ leads: [], plots: [], projects: [], delegations: [], checklists: [] });
+      } finally {
+        setSearchLoading(false);
+      }
+    }, 200);
+  }, []);
 
   const unreadCount = useMemo(() => {
-    return notifications.filter((n) => n.unread).length;
+    return notifications.filter((n) => !n.read).length;
   }, [notifications]);
 
-  // Filtered search results
-  const filteredResults = useMemo(() => {
+  // Filtered direct navigation pages
+  const filteredNavResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
     return SEARCHABLE_NAV.filter((item) => {
@@ -154,13 +169,24 @@ export const TopBar = ({ onToggleSidebar }) => {
       const matchCategory = item.category.toLowerCase().includes(q);
       const matchKeywords = item.keywords.toLowerCase().includes(q);
       return matchTitle || matchCategory || matchKeywords;
-    }).slice(0, 7);
+    }).slice(0, 4);
   }, [searchQuery]);
+
+  // Combined live database records
+  const allDbMatches = useMemo(() => {
+    return [
+      ...dbResults.leads,
+      ...dbResults.plots,
+      ...dbResults.projects,
+      ...dbResults.delegations,
+      ...dbResults.checklists,
+    ];
+  }, [dbResults]);
 
   // Filtered notifications
   const displayedNotifications = useMemo(() => {
     if (notifFilter === 'unread') {
-      return notifications.filter((n) => n.unread);
+      return notifications.filter((n) => !n.read);
     }
     return notifications;
   }, [notifications, notifFilter]);
@@ -188,8 +214,12 @@ export const TopBar = ({ onToggleSidebar }) => {
       setSearchOpen(false);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (filteredResults.length > 0) {
-        navigate(filteredResults[0].path);
+      if (allDbMatches.length > 0) {
+        navigate(allDbMatches[0].path);
+        setSearchOpen(false);
+        setSearchQuery('');
+      } else if (filteredNavResults.length > 0) {
+        navigate(filteredNavResults[0].path);
         setSearchOpen(false);
         setSearchQuery('');
       } else if (searchQuery.trim()) {
@@ -211,13 +241,18 @@ export const TopBar = ({ onToggleSidebar }) => {
     setSearchQuery('');
   };
 
-  const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+  const markAllRead = async () => {
+    try {
+      await axiosClient.post('/notifications/mark-read', {});
+    } catch {
+      // ignore
+    }
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
   const handleNotifClick = (notif) => {
     setNotifications((prev) =>
-      prev.map((n) => (n.id === notif.id ? { ...n, unread: false } : n))
+      prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
     );
     navigate(notif.path);
     setNotificationOpen(false);
@@ -225,7 +260,7 @@ export const TopBar = ({ onToggleSidebar }) => {
 
   return (
     <header className="h-16 shrink-0 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between sticky top-0 z-30">
-      {/* Left: Mobile Hamburger + Functional Search Input */}
+      {/* Left: Mobile Hamburger + Deep Functional Search Input */}
       <div className="flex items-center gap-3 flex-1 min-w-0 mr-3">
         {/* Hamburger Menu on mobile & tablet */}
         <button
@@ -236,21 +271,27 @@ export const TopBar = ({ onToggleSidebar }) => {
           <Menu className="w-5 h-5" />
         </button>
 
-        {/* Responsive & Functional Global Search */}
-        <div className="relative w-full max-w-[200px] sm:max-w-xs md:max-w-sm" ref={searchContainerRef}>
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        {/* Responsive & Functional Global Deep Search */}
+        <div className="relative w-full max-w-[200px] sm:max-w-xs md:max-w-md" ref={searchContainerRef}>
+          {searchLoading ? (
+            <Loader2 className="w-3.5 h-3.5 text-brand-600 animate-spin absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          ) : (
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          )}
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => {
-              setSearchQuery(e.target.value);
+              const val = e.target.value;
+              setSearchQuery(val);
               setSearchOpen(true);
+              fetchDeepSearch(val.trim());
             }}
             onFocus={() => {
               if (searchQuery.trim()) setSearchOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            placeholder={t('searchPlaceholder', 'Search task, code, leads, projects...')}
+            placeholder={t('searchPlaceholder', 'Search client, plot, task, code...')}
             className="w-full bg-slate-50 border border-slate-200 rounded-full pl-8 pr-8 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:bg-white transition-all"
           />
           {searchQuery && (
@@ -259,6 +300,7 @@ export const TopBar = ({ onToggleSidebar }) => {
               onClick={() => {
                 setSearchQuery('');
                 setSearchOpen(false);
+                setDbResults({ leads: [], plots: [], projects: [], delegations: [], checklists: [] });
               }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 cursor-pointer"
             >
@@ -266,48 +308,91 @@ export const TopBar = ({ onToggleSidebar }) => {
             </button>
           )}
 
-          {/* Quick-Search Results Dropdown Panel */}
+          {/* Quick-Search Results Dropdown Panel (Deep DB Records + Pages) */}
           {searchOpen && searchQuery.trim().length > 0 && (
-            <div className="absolute left-0 top-full mt-1.5 w-80 sm:w-96 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95">
-              <div className="p-2 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-500 font-semibold uppercase tracking-wider">
-                <span>Direct Navigation ({filteredResults.length})</span>
+            <div className="absolute left-0 top-full mt-1.5 w-84 sm:w-[420px] bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95">
+              <div className="p-2 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between text-[11px] text-slate-500 font-semibold uppercase tracking-wider">
+                <span className="flex items-center gap-1.5">
+                  <Database className="w-3 h-3 text-brand-600" />
+                  <span>Universal Results ({allDbMatches.length + filteredNavResults.length})</span>
+                </span>
                 <span className="text-[10px] text-slate-400 lowercase font-normal">Press Enter to open</span>
               </div>
 
-              <div className="max-h-72 overflow-y-auto py-1 divide-y divide-slate-50">
-                {filteredResults.length > 0 ? (
-                  filteredResults.map((item, idx) => {
-                    const Icon = item.icon;
-                    const catBadge = CATEGORY_STYLES[item.category] || 'bg-slate-100 text-slate-700';
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => handleSelectItem(item.path)}
-                        className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2.5 transition-colors cursor-pointer group"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 group-hover:bg-brand-50 group-hover:text-brand-600 shrink-0 transition-colors">
-                            <Icon className="w-3.5 h-3.5" />
-                          </div>
+              <div className="max-h-84 overflow-y-auto divide-y divide-slate-100">
+                {/* 1. Live Database Records */}
+                {allDbMatches.length > 0 && (
+                  <div>
+                    <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
+                      Live Submodule Records
+                    </div>
+                    {allDbMatches.map((item, idx) => {
+                      const catBadge = CATEGORY_STYLES[item.category] || 'bg-slate-100 text-slate-700';
+                      return (
+                        <button
+                          key={`db-${idx}`}
+                          type="button"
+                          onClick={() => handleSelectItem(item.path)}
+                          className="w-full px-3 py-2 text-left hover:bg-brand-50/50 flex items-center justify-between gap-2.5 transition-colors cursor-pointer group"
+                        >
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-slate-800 truncate group-hover:text-brand-700">
-                              {item.title}
-                            </p>
-                            <span className="text-[10px] text-slate-400 truncate block">
-                              {item.path}
+                            <div className="flex items-center gap-2">
+                              <p className="text-xs font-bold text-slate-900 truncate group-hover:text-brand-700">
+                                {item.title}
+                              </p>
+                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase shrink-0 ${catBadge}`}>
+                                {item.category}
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 truncate block mt-0.5">
+                              {item.subtitle}
                             </span>
                           </div>
-                        </div>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${catBadge}`}>
-                          {item.category}
-                        </span>
-                      </button>
-                    );
-                  })
-                ) : (
-                  <div className="p-4 text-center text-xs text-slate-500">
-                    No direct matches for <span className="font-semibold text-slate-700">"{searchQuery}"</span>
+                          <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-brand-600 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* 2. Direct Navigation Pages */}
+                {filteredNavResults.length > 0 && (
+                  <div>
+                    <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/50">
+                      Navigation Shortcuts
+                    </div>
+                    {filteredNavResults.map((item, idx) => {
+                      const Icon = item.icon;
+                      const catBadge = CATEGORY_STYLES[item.category] || 'bg-slate-100 text-slate-700';
+                      return (
+                        <button
+                          key={`nav-${idx}`}
+                          type="button"
+                          onClick={() => handleSelectItem(item.path)}
+                          className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2.5 transition-colors cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-6 h-6 rounded-md bg-slate-100 flex items-center justify-center text-slate-600 group-hover:bg-brand-50 group-hover:text-brand-600 shrink-0 transition-colors">
+                              <Icon className="w-3 h-3" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate group-hover:text-brand-700">
+                                {item.title}
+                              </p>
+                            </div>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${catBadge}`}>
+                            {item.category}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {allDbMatches.length === 0 && filteredNavResults.length === 0 && !searchLoading && (
+                  <div className="p-5 text-center text-xs text-slate-500">
+                    No matching records or pages for <span className="font-semibold text-slate-700">"{searchQuery}"</span>
                   </div>
                 )}
               </div>
@@ -344,7 +429,7 @@ export const TopBar = ({ onToggleSidebar }) => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleSelectItem(`/checklist/list?search=${encodeURIComponent(searchQuery)}`)}
+                    onClick={() => handleSelectItem(`/checklist/occurrences?search=${encodeURIComponent(searchQuery)}`)}
                     className="p-1.5 text-left rounded-lg bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 text-slate-700 hover:text-blue-700 flex items-center justify-between transition-colors cursor-pointer"
                   >
                     <span className="truncate">Checklists</span>
@@ -454,17 +539,17 @@ export const TopBar = ({ onToggleSidebar }) => {
               </div>
 
               {/* Notif Items List */}
-              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
                 {displayedNotifications.length > 0 ? (
                   displayedNotifications.map((notif) => (
                     <div
                       key={notif.id}
                       onClick={() => handleNotifClick(notif)}
                       className={`p-3 text-left hover:bg-slate-50 transition-colors cursor-pointer flex items-start gap-3 ${
-                        notif.unread ? 'bg-brand-50/30' : ''
+                        !notif.read ? 'bg-brand-50/30' : ''
                       }`}
                     >
-                      <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${notif.unread ? 'bg-brand-600' : 'bg-transparent'}`} />
+                      <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${!notif.read ? 'bg-brand-600' : 'bg-transparent'}`} />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2 mb-0.5">
                           <span className="text-xs font-bold text-slate-900 truncate">
@@ -479,7 +564,7 @@ export const TopBar = ({ onToggleSidebar }) => {
                           {notif.message}
                         </p>
                         <div className="mt-1.5 flex items-center gap-2">
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${notif.tone}`}>
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${notif.tone || 'bg-slate-100 text-slate-700'}`}>
                             {notif.category}
                           </span>
                           <span className="text-[10px] text-brand-600 font-medium hover:underline inline-flex items-center gap-0.5">
@@ -496,6 +581,16 @@ export const TopBar = ({ onToggleSidebar }) => {
                   </div>
                 )}
               </div>
+
+              {/* Dedicated Notifications Page Link */}
+              <Link
+                to="/notifications"
+                onClick={() => setNotificationOpen(false)}
+                className="block text-center py-2.5 px-3 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-brand-700 border-t border-slate-100 transition-colors"
+              >
+                <span>View all in Notifications Page</span>
+                <span className="ml-1">→</span>
+              </Link>
             </div>
           )}
         </div>

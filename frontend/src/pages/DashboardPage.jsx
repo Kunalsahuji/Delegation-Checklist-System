@@ -13,6 +13,7 @@ import {
   MapPin,
   Layers,
   RefreshCw,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -431,6 +432,9 @@ export const DashboardPage = () => {
       value: checklistStats?.total ? Number(checklistStats.total).toLocaleString() : '1,518',
       subtext: `${checklistCompletionPct}% completed`,
       icon: CheckSquare,
+      iconColor: 'text-blue-600',
+      valueColor: 'text-slate-900',
+      subtextColor: 'text-slate-500',
       onClick: () => navigate('/checklist/occurrences'),
     },
     {
@@ -438,6 +442,9 @@ export const DashboardPage = () => {
       value: checklistStats?.overdue ?? 232,
       subtext: `${checklistStats?.dueToday ?? 26} due today`,
       icon: Clock,
+      iconColor: 'text-rose-500',
+      valueColor: 'text-rose-600',
+      subtextColor: 'text-rose-600 font-semibold',
       onClick: () => navigate('/checklist/occurrences?status=pending'),
     },
     {
@@ -445,6 +452,9 @@ export const DashboardPage = () => {
       value: delegationStats?.totalWork ? Number(delegationStats.totalWork).toLocaleString() : '2,410',
       subtext: `${delegationResolutionPct}% resolved`,
       icon: ListTodo,
+      iconColor: 'text-indigo-600',
+      valueColor: 'text-slate-900',
+      subtextColor: 'text-slate-500',
       onClick: () => navigate('/delegation/list'),
     },
     {
@@ -452,6 +462,9 @@ export const DashboardPage = () => {
       value: delegationStats?.overdue ?? 26,
       subtext: `${delegationStats?.followUpDue ?? 0} follow-ups`,
       icon: AlertCircle,
+      iconColor: 'text-rose-500',
+      valueColor: 'text-rose-600',
+      subtextColor: 'text-rose-600 font-semibold',
       onClick: () => navigate('/delegation/list?status=overdue'),
     },
     {
@@ -459,6 +472,9 @@ export const DashboardPage = () => {
       value: activeLeadsCount,
       subtext: '8-stage pipeline',
       icon: TrendingUp,
+      iconColor: 'text-violet-600',
+      valueColor: 'text-violet-900',
+      subtextColor: 'text-slate-500',
       onClick: () => navigate('/crm/leads'),
     },
     {
@@ -466,6 +482,9 @@ export const DashboardPage = () => {
       value: siteVisitsCount,
       subtext: `${crmData?.kpis?.verifiedVisits ?? 3} GPS verified`,
       icon: MapPin,
+      iconColor: 'text-emerald-600',
+      valueColor: 'text-slate-900',
+      subtextColor: 'text-emerald-600 font-semibold',
       onClick: () => navigate('/crm/visits'),
     },
     {
@@ -473,6 +492,9 @@ export const DashboardPage = () => {
       value: pmsTotalProjects,
       subtext: `${pmsKpis?.underConstruction ?? 2} active civil sites`,
       icon: HardHat,
+      iconColor: 'text-amber-500',
+      valueColor: 'text-slate-900',
+      subtextColor: 'text-amber-600 font-semibold',
       onClick: () => navigate('/pms/projects'),
     },
     {
@@ -480,16 +502,19 @@ export const DashboardPage = () => {
       value: pmsPlannedBudgetDisplay,
       subtext: `${pmsKpis?.portfolioProgress ?? 54}% lifecycle done`,
       icon: IndianRupee,
+      iconColor: 'text-emerald-600',
+      valueColor: 'text-emerald-700',
+      subtextColor: 'text-emerald-600 font-semibold',
       onClick: () => navigate('/pms/baseline'),
     },
   ];
 
   const filterTabs = [
-    { id: 'all', label: 'Unified Command (All 4 Modules)', icon: Layers },
-    { id: 'pms', label: 'PMS Projects (13 Stages)', icon: HardHat },
-    { id: 'crm', label: 'Real Estate CRM', icon: Building2 },
-    { id: 'checklist', label: 'Checklists SOP', icon: CheckSquare },
-    { id: 'delegation', label: 'Delegation Tasks', icon: ListTodo },
+    { id: 'all', label: 'Unified Command (All 4 Modules)', icon: Layers, activeClass: 'bg-slate-900 text-white shadow-xs', iconColor: 'text-slate-500' },
+    { id: 'pms', label: 'PMS Projects (13 Stages)', icon: HardHat, activeClass: 'bg-emerald-600 text-white shadow-xs', iconColor: 'text-emerald-500' },
+    { id: 'crm', label: 'Real Estate CRM', icon: Building2, activeClass: 'bg-violet-600 text-white shadow-xs', iconColor: 'text-violet-500' },
+    { id: 'checklist', label: 'Checklists SOP', icon: CheckSquare, activeClass: 'bg-blue-600 text-white shadow-xs', iconColor: 'text-blue-500' },
+    { id: 'delegation', label: 'Delegation Tasks', icon: ListTodo, activeClass: 'bg-indigo-600 text-white shadow-xs', iconColor: 'text-indigo-500' },
   ];
 
   return (
@@ -545,7 +570,7 @@ export const DashboardPage = () => {
         </div>
       </div>
 
-      {/* Interactive Module View Filter Tabs (Uniform styling) */}
+      {/* Interactive Module View Filter Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none border-b border-slate-200 text-xs">
         {filterTabs.map((tab) => {
           const Icon = tab.icon;
@@ -556,11 +581,11 @@ export const DashboardPage = () => {
               onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-1.5 font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
                 isActive
-                  ? 'bg-slate-900 text-white shadow-xs'
+                  ? tab.activeClass
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : tab.iconColor || 'text-slate-500'}`} />
               <span>{tab.label}</span>
             </button>
           );
@@ -575,18 +600,20 @@ export const DashboardPage = () => {
             <div
               key={idx}
               onClick={card.onClick}
-              className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs transition-all flex flex-col justify-between min-h-[96px] cursor-pointer hover:border-slate-300"
+              className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs transition-all flex flex-col justify-between min-h-[96px] cursor-pointer hover:border-slate-300 hover:shadow-xs group"
             >
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 truncate mr-1">
-                  {card.title}
-                </span>
-                <Icon className="w-4 h-4 text-slate-400 shrink-0" />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Icon className={`w-3.5 h-3.5 shrink-0 ${card.iconColor}`} />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                    {card.title}
+                  </span>
+                </div>
               </div>
-              <div className="text-2xl font-black text-slate-900 my-1 leading-none">
+              <div className={`text-2xl font-black my-1 leading-none ${card.valueColor}`}>
                 {card.value}
               </div>
-              <div className="text-[11px] text-slate-500 font-medium truncate">
+              <div className={`text-[11px] truncate ${card.subtextColor}`}>
                 {card.subtext}
               </div>
             </div>
@@ -1150,13 +1177,13 @@ export const DashboardPage = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
           {/* Workspace 1: Checklist Operations */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
                   <CheckSquare className="w-4.5 h-4.5" />
                 </div>
-                <span className="text-[11px] font-semibold text-slate-500">Recurring SOPs</span>
+                <span className="text-[11px] font-semibold text-blue-600">Recurring SOPs</span>
               </div>
               <h3 className="text-base font-bold text-slate-900">Checklist Workspace</h3>
               <p className="text-xs text-slate-500 mt-1 mb-3 line-clamp-2 leading-relaxed">
@@ -1164,15 +1191,15 @@ export const DashboardPage = () => {
               </p>
               <div className="space-y-1.5 mb-4 text-xs text-slate-600">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                   <span className="truncate">Items to Tick with instant confirmation</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                   <span className="truncate">Checklist Setup drawer for recurring rules</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                   <span className="truncate">Weekly performance report & compliance</span>
                 </div>
               </div>
@@ -1181,7 +1208,7 @@ export const DashboardPage = () => {
               <Link to="/checklist/dashboard" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer text-center"
+                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer text-center"
                 >
                   Dashboard
                 </button>
@@ -1189,7 +1216,7 @@ export const DashboardPage = () => {
               <Link to="/checklist/occurrences" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="w-full py-2 px-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs"
                 >
                   <span>Open SOPs</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -1199,13 +1226,13 @@ export const DashboardPage = () => {
           </div>
 
           {/* Workspace 2: Delegation Tasks */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
                   <ListTodo className="w-4.5 h-4.5" />
                 </div>
-                <span className="text-[11px] font-semibold text-slate-500">Assigned Tasks</span>
+                <span className="text-[11px] font-semibold text-indigo-600">Assigned Tasks</span>
               </div>
               <h3 className="text-base font-bold text-slate-900">Delegation Workspace</h3>
               <p className="text-xs text-slate-500 mt-1 mb-3 line-clamp-2 leading-relaxed">
@@ -1213,15 +1240,15 @@ export const DashboardPage = () => {
               </p>
               <div className="space-y-1.5 mb-4 text-xs text-slate-600">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                   <span className="truncate">Delegation List with overdue & shifted tags</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                   <span className="truncate">Mandatory extension reason logging</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                   <span className="truncate">Red / Yellow / Green weekly performance</span>
                 </div>
               </div>
@@ -1230,7 +1257,7 @@ export const DashboardPage = () => {
               <Link to="/delegation/dashboard" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer text-center"
+                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer text-center"
                 >
                   Dashboard
                 </button>
@@ -1238,7 +1265,7 @@ export const DashboardPage = () => {
               <Link to="/delegation/list" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="w-full py-2 px-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs"
                 >
                   <span>Delegations</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -1248,13 +1275,13 @@ export const DashboardPage = () => {
           </div>
 
           {/* Workspace 3: Real Estate CRM & Sales */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center font-bold">
                   <Building2 className="w-4.5 h-4.5" />
                 </div>
-                <span className="text-[11px] font-semibold text-slate-500">Real Estate CRM</span>
+                <span className="text-[11px] font-semibold text-violet-600">Real Estate CRM</span>
               </div>
               <h3 className="text-base font-bold text-slate-900">Real Estate CRM</h3>
               <p className="text-xs text-slate-500 mt-1 mb-3 line-clamp-2 leading-relaxed">
@@ -1262,15 +1289,15 @@ export const DashboardPage = () => {
               </p>
               <div className="space-y-1.5 mb-4 text-xs text-slate-600">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-violet-600 shrink-0" />
                   <span className="truncate">8-Stage funnel with strict stage gates</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-violet-600 shrink-0" />
                   <span className="truncate">Geo-verified site tours with radius lock</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-violet-600 shrink-0" />
                   <span className="truncate">Channel partner network & yard milestones</span>
                 </div>
               </div>
@@ -1279,7 +1306,7 @@ export const DashboardPage = () => {
               <Link to="/crm/dashboard" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer text-center"
+                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer text-center"
                 >
                   Dashboard
                 </button>
@@ -1287,7 +1314,7 @@ export const DashboardPage = () => {
               <Link to="/crm/leads" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="w-full py-2 px-2 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs"
                 >
                   <span>Open Leads</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -1297,13 +1324,13 @@ export const DashboardPage = () => {
           </div>
 
           {/* Workspace 4: PMS Project Management (13 Stages) */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
                   <HardHat className="w-4.5 h-4.5" />
                 </div>
-                <span className="text-[11px] font-semibold text-slate-500">13 Lifecycle Stages</span>
+                <span className="text-[11px] font-semibold text-emerald-600">13 Lifecycle Stages</span>
               </div>
               <h3 className="text-base font-bold text-slate-900">PMS Project Master</h3>
               <p className="text-xs text-slate-500 mt-1 mb-3 line-clamp-2 leading-relaxed">
@@ -1311,15 +1338,15 @@ export const DashboardPage = () => {
               </p>
               <div className="space-y-1.5 mb-4 text-xs text-slate-600">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span className="truncate">13-Stage sequential execution governance</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span className="truncate">Material BOM & labour gang baseline locks</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span className="truncate">Site DPR logs, contractor RA bills & DLP</span>
                 </div>
               </div>
@@ -1328,7 +1355,7 @@ export const DashboardPage = () => {
               <Link to="/pms/baseline" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer text-center"
+                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer text-center"
                 >
                   Baselines
                 </button>
@@ -1336,7 +1363,7 @@ export const DashboardPage = () => {
               <Link to="/pms/projects" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="w-full py-2 px-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs"
                 >
                   <span>PMS Master</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />

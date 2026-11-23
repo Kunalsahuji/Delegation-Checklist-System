@@ -510,7 +510,7 @@ export const DashboardPage = () => {
   ];
 
   const filterTabs = [
-    { id: 'all', label: 'Unified Command (All 4 Modules)', icon: Layers, activeClass: 'bg-slate-900 text-white shadow-xs', iconColor: 'text-slate-500' },
+    { id: 'all', label: 'Unified Command (All 4 Modules)', icon: Layers, activeClass: 'bg-brand-50 text-brand-700 border border-brand-300 font-bold shadow-2xs', iconColor: 'text-brand-600' },
     { id: 'pms', label: 'PMS Projects (13 Stages)', icon: HardHat, activeClass: 'bg-emerald-600 text-white shadow-xs', iconColor: 'text-emerald-500' },
     { id: 'crm', label: 'Real Estate CRM', icon: Building2, activeClass: 'bg-violet-600 text-white shadow-xs', iconColor: 'text-violet-500' },
     { id: 'checklist', label: 'Checklists SOP', icon: CheckSquare, activeClass: 'bg-blue-600 text-white shadow-xs', iconColor: 'text-blue-500' },
@@ -585,7 +585,7 @@ export const DashboardPage = () => {
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : tab.iconColor || 'text-slate-500'}`} />
+              <Icon className={`w-3.5 h-3.5 ${isActive ? (tab.id === 'all' ? 'text-brand-600' : 'text-white') : tab.iconColor || 'text-slate-500'}`} />
               <span>{tab.label}</span>
             </button>
           );

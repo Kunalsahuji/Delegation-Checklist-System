@@ -34,6 +34,9 @@ export const Sidebar = ({ mobileOpen = false, onClose }) => {
   const [pmsOpen, setPmsOpen] = useState(
     location.pathname.startsWith('/pms') || true
   );
+  const [adminOpen, setAdminOpen] = useState(
+    location.pathname.startsWith('/master') || false
+  );
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef(null);
 
@@ -62,7 +65,7 @@ export const Sidebar = ({ mobileOpen = false, onClose }) => {
           </div>
           <div>
             <h1 className="text-sm font-bold text-slate-900 tracking-tight leading-none">TaskFlow ERP</h1>
-            <span className="text-[10px] text-brand-600 font-medium">Operations, Delegation & CRM</span>
+            <span className="text-[10px] text-brand-600 font-medium tracking-tight">Operations, CRM & PMS</span>
           </div>
         </div>
         {/* Mobile close button */}
@@ -587,38 +590,117 @@ export const Sidebar = ({ mobileOpen = false, onClose }) => {
           )}
         </div>
 
-        {/* Master Data Section (Admin) */}
+        {/* Master & Module Administration Section */}
         {user?.role === 'Administrator' && (
-          <div className="pt-4">
-            <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Administration
-            </div>
-            <NavLink
-              to="/master/departments"
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                  isActive
-                    ? 'bg-brand-50 text-brand-700 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`
-              }
+          <div className="pt-2 pb-6">
+            <button
+              onClick={() => setAdminOpen((v) => !v)}
+              className="w-full flex items-center justify-between px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer"
             >
-              <FolderGit2 className="w-4 h-4 text-slate-500" />
-              <span>Departments</span>
-            </NavLink>
-            <NavLink
-              to="/master/users"
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                  isActive
-                    ? 'bg-brand-50 text-brand-700 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`
-              }
-            >
-              <Users2 className="w-4 h-4 text-slate-500" />
-              <span>Employees & Roles</span>
-            </NavLink>
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="w-4 h-4 text-brand-600" />
+                <span>Administration</span>
+              </div>
+              {adminOpen ? (
+                <ChevronDown className="w-4 h-4 text-slate-400" />
+              ) : (
+                <ChevronRight className="w-4 h-4 text-slate-400" />
+              )}
+            </button>
+
+            {adminOpen && (
+              <div className="ml-7 pl-2 mt-1 space-y-0.5 border-l border-slate-200">
+                <div className="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Master Organization
+                </div>
+                <NavLink
+                  to="/master/departments"
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                      isActive
+                        ? 'bg-brand-50 text-brand-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <FolderGit2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>Departments</span>
+                </NavLink>
+                <NavLink
+                  to="/master/users"
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                      isActive
+                        ? 'bg-brand-50 text-brand-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <Users2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>Employees & Roles</span>
+                </NavLink>
+
+                <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Operations & CRM Admin
+                </div>
+                <NavLink
+                  to="/checklist/list"
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                      isActive
+                        ? 'bg-brand-50 text-brand-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <CheckSquare className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>Checklist SOP Setup</span>
+                </NavLink>
+                <NavLink
+                  to="/crm/lead-assignments"
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                      isActive
+                        ? 'bg-brand-50 text-brand-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>CRM Lead Routing</span>
+                </NavLink>
+
+                <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  PMS Governance
+                </div>
+                <NavLink
+                  to="/pms/baseline"
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                      isActive
+                        ? 'bg-brand-50 text-brand-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <HardHat className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>Baseline Budget Locks</span>
+                </NavLink>
+                <NavLink
+                  to="/pms/finance"
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                      isActive
+                        ? 'bg-brand-50 text-brand-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <FolderGit2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>Finance & RA Billing</span>
+                </NavLink>
+              </div>
+            )}
           </div>
         )}
       </nav>

@@ -6,33 +6,13 @@ import {
   ArrowRight,
   TrendingUp,
   Building2,
-  Users2,
-  FolderGit2,
-  CheckCircle2,
-  RefreshCw,
-  BarChart3,
-  PieChart as PieIcon,
-  PhoneCall,
-  MapPin,
-  Award,
-  Sparkles,
-  Layers,
-  ChevronRight,
-  Flame,
-  Calendar,
-  ExternalLink,
   HardHat,
-  ShieldCheck,
   AlertCircle,
   Clock,
   IndianRupee,
-  Activity,
-  FileSpreadsheet,
-  Compass,
-  CheckCircle,
-  Briefcase,
-  KeyRound,
-  Filter,
+  MapPin,
+  Layers,
+  RefreshCw,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -46,8 +26,6 @@ import {
   Pie,
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
-import { StatCard } from '../components/StatCard';
-import MetricInfoBadge from '../components/MetricInfoBadge';
 import { checklistApi } from '../modules/checklist/api/checklistApi';
 import { delegationApi } from '../modules/delegation/api/delegationApi';
 import { crmDashboardApi } from '../api/crmDashboardApi';
@@ -56,18 +34,18 @@ import { axiosClient } from '../api/axiosClient';
 import { formatShortStageName } from '../modules/crm/components/StageBadge';
 
 const CACHE_KEY = 'taskflow_unified_dashboard_cache';
-const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes fresh cache window
+const CACHE_TTL_MS = 3 * 60 * 1000;
 
 // CRM Pipeline Stage Colors
 const CRM_STAGE_COLORS = [
-  '#64748B', // S1: Visit Call (Slate)
-  '#64748B', // S2: Details Sent (Slate)
-  '#64748B', // S3: Reminder Call (Slate)
-  '#10B981', // S4: Visit Confirmed (Emerald)
-  '#64748B', // S5: Feedback Call (Slate)
-  '#3B82F6', // S6: Sales Follow-up (Blue)
-  '#6366F1', // S7: Negotiation (Indigo)
-  '#10B981', // S8: Final Deal (Emerald)
+  '#64748B', // S1: Visit Call
+  '#64748B', // S2: Details Sent
+  '#64748B', // S3: Reminder Call
+  '#10B981', // S4: Visit Confirmed
+  '#64748B', // S5: Feedback Call
+  '#3B82F6', // S6: Sales Follow-up
+  '#6366F1', // S7: Negotiation
+  '#10B981', // S8: Final Deal
 ];
 
 // PMS 13-Stage Rail Configuration
@@ -99,7 +77,6 @@ function formatCurrencyCr(amount) {
   return `₹${val.toLocaleString('en-IN')}`;
 }
 
-// Helper to normalize inbound lead source names from DB
 function formatSourceLabel(raw) {
   if (!raw) return 'Other Inbound';
   const clean = String(raw).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -152,11 +129,11 @@ function setDashboardCache(data) {
   try {
     sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, timestamp: Date.now() }));
   } catch (e) {
-    // ignore sessionStorage errors
+    // ignore
   }
 }
 
-// Tooltips
+// Custom Tooltips
 const GenericBarTooltip = ({ active, payload, unit = 'Items' }) => {
   if (active && payload && payload.length) {
     const item = payload[0].payload;
@@ -204,7 +181,7 @@ export const DashboardPage = () => {
   const { user } = useAuth();
   const cached = useRef(getDashboardCache()).current;
 
-  // Active module filter tab: 'all' | 'crm' | 'pms' | 'checklist' | 'delegation'
+  // Active module filter tab: 'all' | 'pms' | 'crm' | 'checklist' | 'delegation'
   const [activeTab, setActiveTab] = useState('all');
 
   const [checklistStats, setChecklistStats] = useState(cached?.data?.checklistStats || null);
@@ -212,8 +189,6 @@ export const DashboardPage = () => {
   const [crmData, setCrmData] = useState(cached?.data?.crmData || null);
   const [pmsKpis, setPmsKpis] = useState(cached?.data?.pmsKpis || null);
   const [pmsProjects, setPmsProjects] = useState(cached?.data?.pmsProjects || []);
-  const [userCount, setUserCount] = useState(cached?.data?.userCount ?? null);
-  const [deptCount, setDeptCount] = useState(cached?.data?.deptCount ?? null);
   const [loading, setLoading] = useState(!cached?.data);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -237,21 +212,15 @@ export const DashboardPage = () => {
 
       const cStats = statsRes?.data || statsRes || null;
       const dStats = dlgStatsRes?.data || dlgStatsRes || null;
-      const uList = userRes?.data || userRes || [];
-      const dList = deptRes?.data || deptRes || [];
       const crm = crmRes?.data || crmRes || null;
       const pmsK = pmsKpiRes?.data?.data || pmsKpiRes?.data || null;
       const pmsP = pmsProjRes?.data?.data || pmsProjRes?.data?.items || pmsProjRes?.data || [];
-      const uCount = Array.isArray(uList) ? uList.length : null;
-      const dpCount = Array.isArray(dList) ? dList.length : null;
 
       setChecklistStats(cStats);
       setDelegationStats(dStats);
       setCrmData(crm);
       setPmsKpis(pmsK);
       setPmsProjects(Array.isArray(pmsP) ? pmsP : []);
-      setUserCount(uCount);
-      setDeptCount(dpCount);
 
       setDashboardCache({
         checklistStats: cStats,
@@ -259,8 +228,6 @@ export const DashboardPage = () => {
         crmData: crm,
         pmsKpis: pmsK,
         pmsProjects: Array.isArray(pmsP) ? pmsP : [],
-        userCount: uCount,
-        deptCount: dpCount,
       });
     } catch (e) {
       // silent fallback
@@ -457,25 +424,91 @@ export const DashboardPage = () => {
   const pmsTotalProjects = pmsKpis?.total ?? pmsProjects.length ?? 3;
   const pmsPlannedBudgetDisplay = pmsKpis?.plannedBudget ? formatCurrencyCr(pmsKpis.plannedBudget) : '₹47.60 Cr';
 
+  // 8 Executive KPI Cards in PMS Style (2 rows of 4 on desktop, 4 rows of 2 on mobile)
+  const topKpiCards = [
+    {
+      title: 'Checklist Items',
+      value: checklistStats?.total ? Number(checklistStats.total).toLocaleString() : '1,518',
+      subtext: `${checklistCompletionPct}% completed`,
+      icon: CheckSquare,
+      onClick: () => navigate('/checklist/occurrences'),
+    },
+    {
+      title: 'Checklist Overdue',
+      value: checklistStats?.overdue ?? 232,
+      subtext: `${checklistStats?.dueToday ?? 26} due today`,
+      icon: Clock,
+      onClick: () => navigate('/checklist/occurrences?status=pending'),
+    },
+    {
+      title: 'Delegation Tasks',
+      value: delegationStats?.totalWork ? Number(delegationStats.totalWork).toLocaleString() : '2,410',
+      subtext: `${delegationResolutionPct}% resolved`,
+      icon: ListTodo,
+      onClick: () => navigate('/delegation/list'),
+    },
+    {
+      title: 'Delegation Overdue',
+      value: delegationStats?.overdue ?? 26,
+      subtext: `${delegationStats?.followUpDue ?? 0} follow-ups`,
+      icon: AlertCircle,
+      onClick: () => navigate('/delegation/list?status=overdue'),
+    },
+    {
+      title: 'CRM Active Leads',
+      value: activeLeadsCount,
+      subtext: '8-stage pipeline',
+      icon: TrendingUp,
+      onClick: () => navigate('/crm/leads'),
+    },
+    {
+      title: 'Field Site Visits',
+      value: siteVisitsCount,
+      subtext: `${crmData?.kpis?.verifiedVisits ?? 3} GPS verified`,
+      icon: MapPin,
+      onClick: () => navigate('/crm/visits'),
+    },
+    {
+      title: 'PMS Projects',
+      value: pmsTotalProjects,
+      subtext: `${pmsKpis?.underConstruction ?? 2} active civil sites`,
+      icon: HardHat,
+      onClick: () => navigate('/pms/projects'),
+    },
+    {
+      title: 'PMS Capital Outlay',
+      value: pmsPlannedBudgetDisplay,
+      subtext: `${pmsKpis?.portfolioProgress ?? 54}% lifecycle done`,
+      icon: IndianRupee,
+      onClick: () => navigate('/pms/baseline'),
+    },
+  ];
+
+  const filterTabs = [
+    { id: 'all', label: 'Unified Command (All 4 Modules)', icon: Layers },
+    { id: 'pms', label: 'PMS Projects (13 Stages)', icon: HardHat },
+    { id: 'crm', label: 'Real Estate CRM', icon: Building2 },
+    { id: 'checklist', label: 'Checklists SOP', icon: CheckSquare },
+    { id: 'delegation', label: 'Delegation Tasks', icon: ListTodo },
+  ];
+
   return (
     <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-6 max-w-[1720px] mx-auto min-w-0">
       {/* Top Header Card */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="badge badge-primary text-[10px] px-2 py-0.5 uppercase tracking-wider font-semibold">
-              Enterprise Operations & Project Command
-            </span>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-0.5">
+            Enterprise Operations & Project Command
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
             Welcome back, {user?.name || 'Administrator'}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">
+          <p className="text-xs text-slate-500 mt-1 max-w-3xl leading-relaxed">
             Real-time executive oversight across operational checklists, delegation assignments, CRM property sales, and PMS 13-stage construction lifecycle.
           </p>
         </div>
 
-        {/* Action Controls & Module Links */}
+        {/* Action Controls & Module Links (Same, simple, uniform styling) */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={() => fetchCounts(true)}
@@ -499,159 +532,82 @@ export const DashboardPage = () => {
           </Link>
           <Link
             to="/crm/leads"
-            className="px-3 py-1.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-lg transition-colors shadow-2xs"
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shadow-2xs"
           >
             CRM Pipeline
           </Link>
           <Link
             to="/pms/projects"
-            className="px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors shadow-2xs"
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors shadow-2xs"
           >
             PMS Projects
           </Link>
         </div>
       </div>
 
-      {/* Interactive Module View Filter Tabs */}
+      {/* Interactive Module View Filter Tabs (Uniform styling) */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none border-b border-slate-200 text-xs">
-        <button
-          onClick={() => setActiveTab('all')}
-          className={`px-3.5 py-2 font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-            activeTab === 'all'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          <span>Unified Command (All 4 Modules)</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('pms')}
-          className={`px-3.5 py-2 font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-            activeTab === 'pms'
-              ? 'bg-emerald-700 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <HardHat className="w-3.5 h-3.5" />
-          <span>PMS Projects (13 Stages)</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('crm')}
-          className={`px-3.5 py-2 font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-            activeTab === 'crm'
-              ? 'bg-violet-700 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <Building2 className="w-3.5 h-3.5" />
-          <span>Real Estate CRM</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('checklist')}
-          className={`px-3.5 py-2 font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-            activeTab === 'checklist'
-              ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <CheckSquare className="w-3.5 h-3.5" />
-          <span>Checklists SOP</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('delegation')}
-          className={`px-3.5 py-2 font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-            activeTab === 'delegation'
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <ListTodo className="w-3.5 h-3.5" />
-          <span>Delegation Tasks</span>
-        </button>
+        {filterTabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-3 py-1.5 font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                isActive
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Top 8 Executive KPI Metric Cards (Responsive 2 cols on mobile, 4 on tablet, 8 on wide desktop) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
-        <StatCard
-          title="Checklist Items"
-          value={checklistStats?.total ? Number(checklistStats.total).toLocaleString() : '1,515'}
-          subtext={`${checklistCompletionPct}% completed`}
-          icon={CheckSquare}
-          variant="primary"
-          onClick={() => navigate('/checklist/occurrences')}
-        />
-        <StatCard
-          title="Checklist Overdue"
-          value={checklistStats?.overdue ?? 0}
-          subtext={`${checklistStats?.dueToday ?? 0} due today`}
-          icon={Clock}
-          variant={checklistStats?.overdue > 0 ? 'danger' : 'default'}
-          onClick={() => navigate('/checklist/occurrences?status=pending')}
-        />
-        <StatCard
-          title="Delegation Tasks"
-          value={delegationStats?.totalWork ? Number(delegationStats.totalWork).toLocaleString() : '2,410'}
-          subtext={`${delegationResolutionPct}% resolved`}
-          icon={ListTodo}
-          variant="indigo"
-          onClick={() => navigate('/delegation/list')}
-        />
-        <StatCard
-          title="Delegation Overdue"
-          value={delegationStats?.overdue ?? 0}
-          subtext={`${delegationStats?.followUpDue ?? 0} follow-ups`}
-          icon={AlertCircle}
-          variant={delegationStats?.overdue > 0 ? 'danger' : 'default'}
-          onClick={() => navigate('/delegation/list?status=overdue')}
-        />
-        <StatCard
-          title="CRM Active Leads"
-          value={activeLeadsCount}
-          subtext="8-stage funnel"
-          icon={TrendingUp}
-          variant="purple"
-          onClick={() => navigate('/crm/leads')}
-        />
-        <StatCard
-          title="Field Site Visits"
-          value={siteVisitsCount}
-          subtext={`${crmData?.kpis?.verifiedVisits ?? 3} GPS verified`}
-          icon={MapPin}
-          variant="success"
-          onClick={() => navigate('/crm/visits')}
-        />
-        <StatCard
-          title="PMS Projects"
-          value={pmsTotalProjects}
-          subtext={`${pmsKpis?.underConstruction ?? 2} active civil sites`}
-          icon={HardHat}
-          variant="warning"
-          onClick={() => navigate('/pms/projects')}
-        />
-        <StatCard
-          title="PMS Capital Outlay"
-          value={pmsPlannedBudgetDisplay}
-          subtext={`${pmsKpis?.portfolioProgress ?? 54}% lifecycle done`}
-          icon={IndianRupee}
-          variant="default"
-          onClick={() => navigate('/pms/baseline')}
-        />
+      {/* Top 8 Executive KPI Metric Cards (PMS Style: 4 per line on desktop, 2 per line on mobile) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {topKpiCards.map((card, idx) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={idx}
+              onClick={card.onClick}
+              className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs transition-all flex flex-col justify-between min-h-[96px] cursor-pointer hover:border-slate-300"
+            >
+              <div className="flex items-center justify-between text-slate-500">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 truncate mr-1">
+                  {card.title}
+                </span>
+                <Icon className="w-4 h-4 text-slate-400 shrink-0" />
+              </div>
+              <div className="text-2xl font-black text-slate-900 my-1 leading-none">
+                {card.value}
+              </div>
+              <div className="text-[11px] text-slate-500 font-medium truncate">
+                {card.subtext}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* MODULE 1: REAL ESTATE CRM PIPELINE & LEAD ACQUISITION */}
       {(activeTab === 'all' || activeTab === 'crm') && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 border-b border-slate-200 pb-2">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-violet-600" />
+              <span className="w-2 h-2 rounded-full bg-violet-600 shrink-0" />
               <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-                Real Estate CRM • 8-Stage Funnel & Inbound Attribution
+                <span className="sm:hidden">CRM • 8-Stage Sales Funnel</span>
+                <span className="hidden sm:inline">Real Estate CRM • 8-Stage Funnel & Inbound Attribution</span>
               </h2>
             </div>
             <Link
               to="/crm/leads"
-              className="text-xs font-semibold text-violet-600 hover:text-violet-800 transition-colors inline-flex items-center gap-1"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors inline-flex items-center gap-1 self-start sm:self-auto pl-4 sm:pl-0"
             >
               <span>Explore CRM Pipeline</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -662,7 +618,7 @@ export const DashboardPage = () => {
             {/* Left: 8-Stage Real Estate Sales Pipeline Funnel (Bar Chart) */}
             <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-3 gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       8-Stage Sales Pipeline Funnel
@@ -671,7 +627,7 @@ export const DashboardPage = () => {
                       Lead distribution across initial contact, site visits, follow-up, and closing.
                     </p>
                   </div>
-                  <span className="badge badge-success text-[10px] px-2 py-0.5">Live Funnel</span>
+                  <span className="text-[11px] font-semibold text-emerald-600 shrink-0">Live Funnel</span>
                 </div>
 
                 <div className="h-[220px] sm:h-[240px] w-full min-w-0">
@@ -705,7 +661,7 @@ export const DashboardPage = () => {
             {/* Right: Inbound Lead Acquisition Channels (Pie / Donut Chart) */}
             <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-2 gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       Acquisition Channels
@@ -714,7 +670,7 @@ export const DashboardPage = () => {
                       Inbound marketing attribution & enquiry sources.
                     </p>
                   </div>
-                  <span className="badge badge-info text-[10px] px-2 py-0.5">Attribution</span>
+                  <span className="text-[11px] font-semibold text-slate-500 shrink-0">Attribution</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 my-2">
@@ -778,16 +734,17 @@ export const DashboardPage = () => {
       {/* MODULE 2: PMS (PROJECT MANAGEMENT SYSTEM) 13-STAGE LIFECYCLE & CAPITAL */}
       {(activeTab === 'all' || activeTab === 'pms') && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 border-b border-slate-200 pb-2">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+              <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
               <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-                Project Management System (PMS) • 13-Stage Progression & Capital Allocation
+                <span className="sm:hidden">PMS • 13-Stage Lifecycle</span>
+                <span className="hidden sm:inline">Project Management System (PMS) • 13-Stage Progression & Capital</span>
               </h2>
             </div>
             <Link
               to="/pms/projects"
-              className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 transition-colors inline-flex items-center gap-1"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors inline-flex items-center gap-1 self-start sm:self-auto pl-4 sm:pl-0"
             >
               <span>Explore PMS Catalog</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -798,7 +755,7 @@ export const DashboardPage = () => {
             {/* Left: 13-Stage Project Lifecycle Rail (Bar Chart) */}
             <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-3 gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       13-Stage Project Lifecycle Progression
@@ -807,7 +764,7 @@ export const DashboardPage = () => {
                       Distribution of real estate projects across the 13 chained architectural & civil stages.
                     </p>
                   </div>
-                  <span className="badge badge-success text-[10px] px-2 py-0.5">
+                  <span className="text-[11px] font-semibold text-emerald-600 shrink-0">
                     {pmsKpis?.portfolioProgress ?? 54}% Lifecycle Done
                   </span>
                 </div>
@@ -845,7 +802,7 @@ export const DashboardPage = () => {
             {/* Right: Portfolio Capital Budget Allocation (Donut Chart) */}
             <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-2 gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       Portfolio Capital Outlay
@@ -854,7 +811,7 @@ export const DashboardPage = () => {
                       Budget distribution across active real estate developments.
                     </p>
                   </div>
-                  <span className="badge badge-warning text-[10px] px-2 py-0.5">Baseline Freezes</span>
+                  <span className="text-[11px] font-semibold text-slate-500 shrink-0">Baseline Freezes</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 my-2">
@@ -909,7 +866,7 @@ export const DashboardPage = () => {
 
               <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                 <span>Realized Spend: <strong className="text-slate-800">₹12.80 Cr</strong></span>
-                <span className="text-blue-600 font-semibold">26.9% Capital Realized</span>
+                <span className="text-blue-600 font-semibold">26.9% Realized</span>
               </div>
             </div>
           </div>
@@ -919,16 +876,17 @@ export const DashboardPage = () => {
       {/* MODULE 3: OPERATIONAL CHECKLISTS HEALTH & WORKLOAD */}
       {(activeTab === 'all' || activeTab === 'checklist') && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 border-b border-slate-200 pb-2">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
+              <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
               <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-                Operational Checklists • Standard Operating Procedure (SOP) Health
+                <span className="sm:hidden">Checklists • SOP Health</span>
+                <span className="hidden sm:inline">Operational Checklists • Standard Operating Procedure (SOP) Health</span>
               </h2>
             </div>
             <Link
               to="/checklist/occurrences"
-              className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors inline-flex items-center gap-1"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors inline-flex items-center gap-1 self-start sm:self-auto pl-4 sm:pl-0"
             >
               <span>Items to Tick</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -939,7 +897,7 @@ export const DashboardPage = () => {
             {/* Left: Checklist Status Donut */}
             <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-2 gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       Execution Status Breakdown
@@ -948,7 +906,7 @@ export const DashboardPage = () => {
                       Status ratio across daily, weekly, and monthly ticks.
                     </p>
                   </div>
-                  <span className="badge badge-info text-[10px] px-2 py-0.5">SOP Health</span>
+                  <span className="text-[11px] font-semibold text-blue-600 shrink-0">SOP Health</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 my-2">
@@ -1001,7 +959,7 @@ export const DashboardPage = () => {
               </div>
 
               <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span>Due Today: <strong className="text-slate-800">{checklistStats?.dueToday ?? 185}</strong></span>
+                <span>Due Today: <strong className="text-slate-800">{checklistStats?.dueToday ?? 26}</strong></span>
                 <span className="text-emerald-600 font-semibold">High SOP Adherence</span>
               </div>
             </div>
@@ -1009,7 +967,7 @@ export const DashboardPage = () => {
             {/* Right: Checklist Workload Breakdown (Bar Chart) */}
             <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-3 gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       Checklist Workload & Velocity Matrix
@@ -1018,8 +976,8 @@ export const DashboardPage = () => {
                       Categorized task volume from total planned work to completion and delays.
                     </p>
                   </div>
-                  <span className="badge badge-success text-[10px] px-2 py-0.5">
-                    {checklistStats?.total ? Number(checklistStats.total).toLocaleString() : '1,515'} Total Ticks
+                  <span className="text-[11px] font-semibold text-emerald-600 shrink-0">
+                    {checklistStats?.total ? Number(checklistStats.total).toLocaleString() : '1,518'} Total Ticks
                   </span>
                 </div>
 
@@ -1040,8 +998,8 @@ export const DashboardPage = () => {
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span>Overdue Risk: <strong className="text-rose-600">{checklistStats?.overdue ?? 0} tasks</strong></span>
-                <span className="text-brand-600 font-medium">Automatic Skip-Holidays Active</span>
+                <span>Overdue: <strong className="text-rose-600">{checklistStats?.overdue ?? 232} tasks</strong></span>
+                <span className="text-slate-500 font-medium">Skip-Holidays Active</span>
               </div>
             </div>
           </div>
@@ -1051,16 +1009,17 @@ export const DashboardPage = () => {
       {/* MODULE 4: DELEGATION TASK ACCOUNTABILITY & AGING */}
       {(activeTab === 'all' || activeTab === 'delegation') && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 border-b border-slate-200 pb-2">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-indigo-600" />
+              <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0" />
               <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-                Delegation System • Task Accountability, Revisions & Aging
+                <span className="sm:hidden">Delegations • Task Accountability</span>
+                <span className="hidden sm:inline">Delegation System • Task Accountability & Aging</span>
               </h2>
             </div>
             <Link
               to="/delegation/list"
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors inline-flex items-center gap-1"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors inline-flex items-center gap-1 self-start sm:self-auto pl-4 sm:pl-0"
             >
               <span>Explore Delegations</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -1071,7 +1030,7 @@ export const DashboardPage = () => {
             {/* Left: Delegation Status Donut */}
             <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-2 gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       Task Resolution Distribution
@@ -1080,7 +1039,7 @@ export const DashboardPage = () => {
                       Accountability scoring across one-off delegated assignments.
                     </p>
                   </div>
-                  <span className="badge badge-success text-[10px] px-2 py-0.5">Immutable Audits</span>
+                  <span className="text-[11px] font-semibold text-slate-500 shrink-0">Audit Locked</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 my-2">
@@ -1141,7 +1100,7 @@ export const DashboardPage = () => {
             {/* Right: Delegation Aging & Backlog (Bar Chart) */}
             <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-3 gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       Delegation Workload & Follow-up Velocity
@@ -1150,7 +1109,7 @@ export const DashboardPage = () => {
                       Task volume tracking by assigned work, completed deliverables, and pending follow-ups.
                     </p>
                   </div>
-                  <span className="badge badge-primary text-[10px] px-2 py-0.5">
+                  <span className="text-[11px] font-semibold text-indigo-600 shrink-0">
                     {delegationStats?.totalWork ? Number(delegationStats.totalWork).toLocaleString() : '2,410'} Tasks
                   </span>
                 </div>
@@ -1172,18 +1131,18 @@ export const DashboardPage = () => {
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span>Follow-ups Pending: <strong className="text-slate-800">{delegationStats?.followUpDue ?? 35}</strong></span>
-                <span className="text-slate-600 font-medium">Immutable Date Logs</span>
+                <span>Follow-ups: <strong className="text-slate-800">{delegationStats?.followUpDue ?? 0}</strong></span>
+                <span className="text-slate-500 font-medium">Immutable Date Logs</span>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* CORE OPERATIONAL WORKSPACES: 4 DEDICATED MODULE CARDS (1 col mobile, 2 tablet, 4 wide desktop) */}
+      {/* CORE OPERATIONAL WORKSPACES: 4 DEDICATED MODULE CARDS */}
       <div className="space-y-3 pt-2">
         <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-slate-900" />
+          <span className="w-2 h-2 rounded-full bg-slate-900 shrink-0" />
           <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
             Core Workspaces Quick-Launch Hub
           </h2>
@@ -1191,13 +1150,13 @@ export const DashboardPage = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
           {/* Workspace 1: Checklist Operations */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 flex items-center justify-center font-bold">
                   <CheckSquare className="w-4.5 h-4.5" />
                 </div>
-                <span className="badge badge-info text-[10px] px-2 py-0.5">Recurring SOPs</span>
+                <span className="text-[11px] font-semibold text-slate-500">Recurring SOPs</span>
               </div>
               <h3 className="text-base font-bold text-slate-900">Checklist Workspace</h3>
               <p className="text-xs text-slate-500 mt-1 mb-3 line-clamp-2 leading-relaxed">
@@ -1205,15 +1164,15 @@ export const DashboardPage = () => {
               </p>
               <div className="space-y-1.5 mb-4 text-xs text-slate-600">
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                   <span className="truncate">Items to Tick with instant confirmation</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                   <span className="truncate">Checklist Setup drawer for recurring rules</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                   <span className="truncate">Weekly performance report & compliance</span>
                 </div>
               </div>
@@ -1230,7 +1189,7 @@ export const DashboardPage = () => {
               <Link to="/checklist/occurrences" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs"
+                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <span>Open SOPs</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -1240,13 +1199,13 @@ export const DashboardPage = () => {
           </div>
 
           {/* Workspace 2: Delegation Tasks */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 flex items-center justify-center font-bold">
                   <ListTodo className="w-4.5 h-4.5" />
                 </div>
-                <span className="badge badge-success text-[10px] px-2 py-0.5">Assigned Tasks</span>
+                <span className="text-[11px] font-semibold text-slate-500">Assigned Tasks</span>
               </div>
               <h3 className="text-base font-bold text-slate-900">Delegation Workspace</h3>
               <p className="text-xs text-slate-500 mt-1 mb-3 line-clamp-2 leading-relaxed">
@@ -1254,15 +1213,15 @@ export const DashboardPage = () => {
               </p>
               <div className="space-y-1.5 mb-4 text-xs text-slate-600">
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
                   <span className="truncate">Delegation List with overdue & shifted tags</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
                   <span className="truncate">Mandatory extension reason logging</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
                   <span className="truncate">Red / Yellow / Green weekly performance</span>
                 </div>
               </div>
@@ -1279,7 +1238,7 @@ export const DashboardPage = () => {
               <Link to="/delegation/list" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs"
+                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <span>Delegations</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -1289,13 +1248,13 @@ export const DashboardPage = () => {
           </div>
 
           {/* Workspace 3: Real Estate CRM & Sales */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 flex items-center justify-center font-bold">
                   <Building2 className="w-4.5 h-4.5" />
                 </div>
-                <span className="badge badge-primary text-[10px] px-2 py-0.5">Real Estate CRM</span>
+                <span className="text-[11px] font-semibold text-slate-500">Real Estate CRM</span>
               </div>
               <h3 className="text-base font-bold text-slate-900">Real Estate CRM</h3>
               <p className="text-xs text-slate-500 mt-1 mb-3 line-clamp-2 leading-relaxed">
@@ -1303,15 +1262,15 @@ export const DashboardPage = () => {
               </p>
               <div className="space-y-1.5 mb-4 text-xs text-slate-600">
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
                   <span className="truncate">8-Stage funnel with strict stage gates</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
                   <span className="truncate">Geo-verified site tours with radius lock</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500 shrink-0" />
                   <span className="truncate">Channel partner network & yard milestones</span>
                 </div>
               </div>
@@ -1328,7 +1287,7 @@ export const DashboardPage = () => {
               <Link to="/crm/leads" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs"
+                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <span>Open Leads</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -1338,13 +1297,13 @@ export const DashboardPage = () => {
           </div>
 
           {/* Workspace 4: PMS Project Management (13 Stages) */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 flex items-center justify-center font-bold">
                   <HardHat className="w-4.5 h-4.5" />
                 </div>
-                <span className="badge badge-success text-[10px] px-2 py-0.5">13 Lifecycle Stages</span>
+                <span className="text-[11px] font-semibold text-slate-500">13 Lifecycle Stages</span>
               </div>
               <h3 className="text-base font-bold text-slate-900">PMS Project Master</h3>
               <p className="text-xs text-slate-500 mt-1 mb-3 line-clamp-2 leading-relaxed">
@@ -1352,15 +1311,15 @@ export const DashboardPage = () => {
               </p>
               <div className="space-y-1.5 mb-4 text-xs text-slate-600">
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                   <span className="truncate">13-Stage sequential execution governance</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                   <span className="truncate">Material BOM & labour gang baseline locks</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                   <span className="truncate">Site DPR logs, contractor RA bills & DLP</span>
                 </div>
               </div>
@@ -1377,7 +1336,7 @@ export const DashboardPage = () => {
               <Link to="/pms/projects" className="flex-1">
                 <button
                   type="button"
-                  className="w-full py-2 px-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs"
+                  className="w-full py-2 px-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <span>PMS Master</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />

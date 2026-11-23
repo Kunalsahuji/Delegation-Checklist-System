@@ -15,8 +15,11 @@ import {
   ListTodo,
   FolderGit2,
   Users2,
+  Check,
+  Clock,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const SEARCHABLE_NAV = [
   // Dashboard
@@ -69,16 +72,78 @@ const CATEGORY_STYLES = {
   Admin: 'bg-slate-100 text-slate-700',
 };
 
+const INITIAL_NOTIFICATIONS = [
+  {
+    id: 'notif-1',
+    title: 'Checklist Overdue Alert',
+    message: '232 operational checklist occurrences require completion today.',
+    category: 'Checklist',
+    time: '10m ago',
+    unread: true,
+    path: '/checklist/occurrences?status=pending',
+    tone: 'text-blue-600 bg-blue-50',
+  },
+  {
+    id: 'notif-2',
+    title: 'Delegation Follow-up Due',
+    message: 'One-off assigned tasks have pending date revisions requiring approval.',
+    category: 'Delegation',
+    time: '25m ago',
+    unread: true,
+    path: '/delegation/list?status=overdue',
+    tone: 'text-indigo-600 bg-indigo-50',
+  },
+  {
+    id: 'notif-3',
+    title: 'Fresh CRM Leads Received',
+    message: 'Inbound Meta Ad campaigns generated 4 fresh enquiries ready for routing.',
+    category: 'CRM',
+    time: '1h ago',
+    unread: true,
+    path: '/crm/leads',
+    tone: 'text-violet-600 bg-violet-50',
+  },
+  {
+    id: 'notif-4',
+    title: 'PMS Land Feasibility Submitted',
+    message: 'Delhi Highway Gated Pocket (PLT-004) completed pro-forma financial ROI review.',
+    category: 'PMS',
+    time: '2h ago',
+    unread: true,
+    path: '/pms/plots',
+    tone: 'text-emerald-600 bg-emerald-50',
+  },
+  {
+    id: 'notif-5',
+    title: 'Daily Progress DPR Reminder',
+    message: 'Stage 8 Construction Execution site log pending for active civil packages.',
+    category: 'PMS',
+    time: '4h ago',
+    unread: false,
+    path: '/pms/construction',
+    tone: 'text-amber-600 bg-amber-50',
+  },
+];
+
 export const TopBar = ({ onToggleSidebar }) => {
   const { user, logout } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [notifFilter, setNotifFilter] = useState('all');
 
   const searchContainerRef = useRef(null);
   const menuRef = useRef(null);
+  const notifRef = useRef(null);
+
+  const unreadCount = useMemo(() => {
+    return notifications.filter((n) => n.unread).length;
+  }, [notifications]);
 
   // Filtered search results
   const filteredResults = useMemo(() => {
@@ -92,11 +157,22 @@ export const TopBar = ({ onToggleSidebar }) => {
     }).slice(0, 7);
   }, [searchQuery]);
 
+  // Filtered notifications
+  const displayedNotifications = useMemo(() => {
+    if (notifFilter === 'unread') {
+      return notifications.filter((n) => n.unread);
+    }
+    return notifications;
+  }, [notifications, notifFilter]);
+
   // Handle outside clicks to close popups
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
         setUserMenuOpen(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setNotificationOpen(false);
       }
       if (searchContainerRef.current && !searchContainerRef.current.contains(event.target)) {
         setSearchOpen(false);
@@ -117,7 +193,6 @@ export const TopBar = ({ onToggleSidebar }) => {
         setSearchOpen(false);
         setSearchQuery('');
       } else if (searchQuery.trim()) {
-        // Quick fallback: search CRM leads or PMS plots if matching code
         const q = searchQuery.trim();
         if (q.toUpperCase().startsWith('PLT') || q.toUpperCase().startsWith('PRJ')) {
           navigate(`/pms/plots?search=${encodeURIComponent(q)}`);
@@ -134,6 +209,18 @@ export const TopBar = ({ onToggleSidebar }) => {
     navigate(path);
     setSearchOpen(false);
     setSearchQuery('');
+  };
+
+  const markAllRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+  };
+
+  const handleNotifClick = (notif) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notif.id ? { ...n, unread: false } : n))
+    );
+    navigate(notif.path);
+    setNotificationOpen(false);
   };
 
   return (
@@ -163,7 +250,7 @@ export const TopBar = ({ onToggleSidebar }) => {
               if (searchQuery.trim()) setSearchOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search task, code, leads, projects..."
+            placeholder={t('searchPlaceholder', 'Search task, code, leads, projects...')}
             className="w-full bg-slate-50 border border-slate-200 rounded-full pl-8 pr-8 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 focus:bg-white transition-all"
           />
           {searchQuery && (
@@ -272,24 +359,146 @@ export const TopBar = ({ onToggleSidebar }) => {
 
       {/* Right controls: Language, Notifications, User */}
       <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-        {/* Language Pill (Static placeholder as requested) */}
+        {/* Functional Language Toggle Pill */}
         <div className="hidden sm:flex items-center bg-slate-100 rounded-full p-0.5 text-xs font-medium text-slate-600 border border-slate-200">
-          <span className="px-2.5 py-0.5 rounded-full bg-white text-slate-900 shadow-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setLang('en')}
+            className={`px-2.5 py-0.5 rounded-full transition-all cursor-pointer font-semibold ${
+              lang === 'en'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
             EN
-          </span>
-          <span className="px-2 py-0.5 text-slate-500 hover:text-slate-800 cursor-pointer">
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang('hi')}
+            className={`px-2.5 py-0.5 rounded-full transition-all cursor-pointer font-semibold ${
+              lang === 'hi'
+                ? 'bg-white text-brand-700 shadow-xs'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
             हिंदी
-          </span>
+          </button>
         </div>
 
-        {/* Notifications Button (Static indicator as requested) */}
-        <button
-          className="relative p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
-          title="Notifications"
-        >
-          <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-600 rounded-full ring-2 ring-white"></span>
-        </button>
+        {/* Functional Interactive Notifications Center */}
+        <div className="relative" ref={notifRef}>
+          <button
+            type="button"
+            onClick={() => setNotificationOpen((v) => !v)}
+            className="relative p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
+            title={t('notifications', 'Notifications')}
+          >
+            <Bell className="w-4 h-4" />
+            {unreadCount > 0 && (
+              <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 bg-rose-600 text-white rounded-full text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          {notificationOpen && (
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden animate-in fade-in zoom-in-95">
+              {/* Notif Header */}
+              <div className="p-3.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    {t('notifications', 'Notifications')}
+                  </h3>
+                  {unreadCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+                      {unreadCount} new
+                    </span>
+                  )}
+                </div>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 cursor-pointer flex items-center gap-1"
+                  >
+                    <Check className="w-3 h-3" />
+                    <span>{t('markAllRead', 'Mark all read')}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Notif Tabs */}
+              <div className="px-3 py-1.5 border-b border-slate-100 flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setNotifFilter('all')}
+                  className={`px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-colors ${
+                    notifFilter === 'all'
+                      ? 'bg-slate-200/80 text-slate-900 font-bold'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  All ({notifications.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNotifFilter('unread')}
+                  className={`px-2.5 py-1 rounded-lg font-medium cursor-pointer transition-colors ${
+                    notifFilter === 'unread'
+                      ? 'bg-slate-200/80 text-slate-900 font-bold'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Unread ({unreadCount})
+                </button>
+              </div>
+
+              {/* Notif Items List */}
+              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                {displayedNotifications.length > 0 ? (
+                  displayedNotifications.map((notif) => (
+                    <div
+                      key={notif.id}
+                      onClick={() => handleNotifClick(notif)}
+                      className={`p-3 text-left hover:bg-slate-50 transition-colors cursor-pointer flex items-start gap-3 ${
+                        notif.unread ? 'bg-brand-50/30' : ''
+                      }`}
+                    >
+                      <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${notif.unread ? 'bg-brand-600' : 'bg-transparent'}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 mb-0.5">
+                          <span className="text-xs font-bold text-slate-900 truncate">
+                            {notif.title}
+                          </span>
+                          <span className="text-[10px] text-slate-400 shrink-0 flex items-center gap-1">
+                            <Clock className="w-2.5 h-2.5" />
+                            <span>{notif.time}</span>
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-snug line-clamp-2">
+                          {notif.message}
+                        </p>
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${notif.tone}`}>
+                            {notif.category}
+                          </span>
+                          <span className="text-[10px] text-brand-600 font-medium hover:underline inline-flex items-center gap-0.5">
+                            <span>Open details</span>
+                            <ArrowRight className="w-2.5 h-2.5" />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-6 text-center text-xs text-slate-500">
+                    {t('noNotifications', 'No notifications to display')}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* User Dropdown */}
         <div className="relative" ref={menuRef}>
@@ -327,7 +536,7 @@ export const TopBar = ({ onToggleSidebar }) => {
                   className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign out</span>
+                  <span>{t('signOut', 'Sign out')}</span>
                 </button>
               </div>
             </div>

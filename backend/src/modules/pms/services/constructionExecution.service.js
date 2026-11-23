@@ -67,7 +67,6 @@ class ConstructionExecutionService {
         filter.status = status;
       }
     }
-    }
 
     if (projectId) {
       filter.project = projectId;
